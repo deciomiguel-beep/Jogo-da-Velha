@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jogo da Velha</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background-color: #99cadd;
+      color: white;
+      flex-direction: column;
+    }
+    .scoreboard {
+      display: flex;
+      justify-content: center;
+      gap: 30px;
+      margin-bottom: 20px;
+      background: #002fff;
+      padding: 15px 25px;
+      border-radius: 10px;
+      box-shadow: 0 0 10px rgba(103, 155, 224, 0.2);
+    }
+    .score {
+      text-align: center;
+    }
+    .score span {
+      display: block;
+      font-size: 2em;
+      font-weight: bold;
+      margin-top: 5px;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 100px);
+      grid-template-rows: repeat(3, 100px);
+      gap: 5px;
+    }
+    .cell {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 2em;
+      background-color: #002fff;
+      cursor: pointer;
+    }
+    .cell.disabled {
+      pointer-events: none;
+    }
+    #status {
+      margin-top: 20px;
+      text-align: center;
+      font-size: 1.2em;
+    }
+    .controls {
+      margin-top: 10px;
+      text-align: center;
+    }
+    button {
+      margin: 5px;
+      padding: 5px 10px;
+      font-size: 1em;
+      border: none;
+      border-radius: 5px;
+      background: #6fcae0;
+      color: white;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #688bcc;
+    }
+  </style>
+</head>
+<body>
+  <!-- Placar -->
+  <div class="scoreboard">
+    <div class="score">
+      X<br><span id="scoreX">0</span>
+    </div>
+    <div class="score">
+      Empates<br><span id="scoreT">0</span>
+    </div>
+    <div class="score">
+      O<br><span id="scoreO">0</span>
+    </div>
+  </div>
+
+  <!-- Tabuleiro -->
+  <div class="board" id="board"></div>
+
+  <!-- Status -->
+  <div id="status">Turno: X</div>
+
+  <!-- Controles -->
+  <div class="controls">
+    <button onclick="startTwoPlayers()">2 Jogadores</button>
+    <button onclick="startVsCpu()">Contra CPU</button>
+    <button onclick="resetBoard()">Reiniciar</button>
+  </div>
+
+  <script>
+    const boardEl = document.getElementById('board');
+    const statusEl = document.getElementById('status');
+    const scoreXEl = document.getElementById('scoreX');
+    const scoreOEl = document.getElementById('scoreO');
+    const scoreTEl = document.getElementById('scoreT');
+
+    let board = Array(9).fill('');
+    let turn = 'X';
+    let running = true;
+    let mode = '2P';
+    let scoreX = 0, scoreO = 0, scoreT = 0;
+
+    const winningLines = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+
+    function createBoard() {
+      boardEl.innerHTML = '';
+      for (let i = 0; i < 9; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.index = i;
+        cell.addEventListener('click', () => cellClick(i));
+        boardEl.appendChild(cell);
+      }
+    }
+
+    function cellClick(i) {
+      if (!running || board[i]) return;
+      makeMove(i, turn);
+      if (running && mode === 'CPU' && turn === 'O') {
+        setTimeout(cpuSmartMove, 400);
+      }
+    }
+
+    function makeMove(i, player) {
+      board[i] = player;
+      const cell = boardEl.querySelector(`[data-index='${i}']`);
+      cell.textContent = player;
+      cell.classList.add('disabled');
+      const winner = checkWinner();
+      if (winner) {
+        running = false;
+        if (winner === 'T') {
+          scoreT++;
+          scoreTEl.textContent = scoreT;
+          statusEl.textContent = 'Empate!';
+        } else {
+          if (winner === 'X') {
+            scoreX++;
+            scoreXEl.textContent = scoreX;
+          } else {
+            scoreO++;
+            scoreOEl.textContent = scoreO;
+          }
+          statusEl.textContent = `${winner} venceu!`;
+        }
+      } else {
+        turn = (turn === 'X') ? 'O' : 'X';
+        statusEl.textContent = `Turno: ${turn}`;
+      }
+    }
+
+    function checkWinner() {
+      for (const [a, b, c] of winningLines) {
+        if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+          return board[a];
+        }
+      }
+      if (board.every(cell => cell)) return 'T';
+      return null;
+    }
+
+    // CPU inteligente
+    function cpuSmartMove() {
+      const ai = 'O';
+      const human = 'X';
+      // Vencer
+      for (let i = 0; i < 9; i++) {
+        if (!board[i]) {
+          board[i] = ai;
+          if (checkWinner() === ai) { board[i] = ''; makeMove(i, ai); return; }
+          board[i] = '';
+        }
+      }
+      // Bloquear
+      for (let i = 0; i < 9; i++) {
+        if (!board[i]) {
+          board[i] = human;
+          if (checkWinner() === human) { board[i] = ''; makeMove(i, ai); return; }
+          board[i] = '';
+        }
+      }
+      // Aleatório
+      let emptyCells = board.map((v, i) => v === '' ? i : null).filter(v => v !== null);
+      if (emptyCells.length === 0) return;
+      let move = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+      makeMove(move, ai);
+    }
+
+    function startTwoPlayers() {
+      mode = '2P';
+      resetBoard();
+    }
+
+    function startVsCpu() {
+      mode = 'CPU';
+      resetBoard();
+    }
+
+    function resetBoard() {
+      board = Array(9).fill('');
+      turn = 'X';
+      running = true;
+      createBoard();
+      statusEl.textContent = 'Turno: X';
+    }
+
+    createBoard();
+  </script>
+</body>
+</html>
